@@ -17,3 +17,6 @@ target_link_libraries(consumer PRIVATE cpp_libs::concurrent_containers)
 
 enable_testing()
 add_test(NAME consumer_fetchcontent COMMAND consumer)
+
+include(../cmake/Coverage.cmake)
+cpp_libs_add_test_coverage(consumer "${CMAKE_CURRENT_LIST_DIR}/../..")
