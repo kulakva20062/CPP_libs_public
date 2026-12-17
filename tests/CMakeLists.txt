@@ -11,9 +11,15 @@ FetchContent_MakeAvailable(googletest)
 add_executable(concurrent_containers_tests
     concurrent_container_api_test.cpp
     concurrent_containers_test.cpp
+    flat_storage_test.cpp
+    hive_storage_test.cpp
+    inplace_storage_test.cpp
 )
 set_target_properties(concurrent_containers_tests PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(concurrent_containers_tests PRIVATE cpp_libs::concurrent_containers GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(concurrent_containers_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 20)
+
+include(cmake/Coverage.cmake)
+cpp_libs_add_test_coverage(concurrent_containers_tests "${PROJECT_SOURCE_DIR}")

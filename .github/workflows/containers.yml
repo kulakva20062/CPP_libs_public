@@ -57,7 +57,7 @@ jobs:
               echo "toolset=ClangCL" >> "$GITHUB_OUTPUT"
               ;;
           esac
-      - name: Configure and run CTest
+      - name: Configure, test and report coverage
         shell: bash
         env:
           GENERATOR: ${{ steps.cmake.outputs.generator }}
@@ -76,11 +76,20 @@ jobs:
             if [[ "$backend" == portable ]]; then portable=ON; fi
             cmake -S . -B "build/$backend" "${args[@]}" -DCPP_LIBS_FORCE_PORTABLE_CONTAINERS="$portable"
             cmake --build "build/$backend" --config Release --parallel 2
-            ctest --test-dir "build/$backend" -C Release --output-on-failure --no-tests=error
+            cmake --build "build/$backend" --config Release --target coverage
           done
           cmake -S tests/consumer -B build/consumer "${args[@]}"
           cmake --build build/consumer --config Release --parallel 2
-          ctest --test-dir build/consumer -C Release --output-on-failure --no-tests=error
+          cmake --build build/consumer --config Release --target coverage
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            build/*/coverage/*/summary.txt
+            build/*/coverage/*/templates.txt
+            build/*/coverage/*/coverage.json
 
   thread-sanitizer:
     runs-on: ubuntu-24.04
@@ -91,5 +100,13 @@ jobs:
           cmake -S . -B build/tsan -G Ninja -DCMAKE_CXX_COMPILER=clang++-18 \
             -DCMAKE_CXX_FLAGS=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14 \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPP_LIBS_ENABLE_TSAN=ON -DCPP_LIBS_TUNE_HOST=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
-          cmake --build build/tsan --parallel 2
-          ctest --test-dir build/tsan --output-on-failure --no-tests=error
+          cmake --build build/tsan --target coverage --parallel 2
+      - name: Upload ThreadSanitizer coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-thread-sanitizer
+          if-no-files-found: error
+          path: |
+            build/tsan/coverage/*/summary.txt
+            build/tsan/coverage/*/templates.txt
+            build/tsan/coverage/*/coverage.json
