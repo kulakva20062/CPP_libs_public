@@ -17,7 +17,7 @@ jobs:
           - os: ubuntu-24.04
             compiler: clang++-18
             compiler_flags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14
-          - os: macos-15
+          - os: macos-26
           - os: windows-2022
     runs-on: ${{ matrix.os }}
     steps:
