@@ -8,7 +8,10 @@ FetchContent_Declare(googletest
 )
 FetchContent_MakeAvailable(googletest)
 
-add_executable(concurrent_containers_tests concurrent_containers_test.cpp)
+add_executable(concurrent_containers_tests
+    concurrent_container_api_test.cpp
+    concurrent_containers_test.cpp
+)
 set_target_properties(concurrent_containers_tests PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(concurrent_containers_tests PRIVATE cpp_libs::concurrent_containers GTest::gtest_main)
 
