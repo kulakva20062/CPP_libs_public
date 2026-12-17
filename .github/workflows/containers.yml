@@ -1,0 +1,82 @@
+name: C++26 containers
+
+on:
+  push:
+    branches: [testing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: clang++-18
+            compiler_flags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14
+          - os: macos-15
+          - os: windows-2022
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Configure CMake arguments
+        id: cmake
+        shell: bash
+        env:
+          MATRIX_COMPILER: ${{ matrix.compiler }}
+          MATRIX_COMPILER_FLAGS: ${{ matrix.compiler_flags }}
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              echo "generator=Ninja" >> "$GITHUB_OUTPUT"
+              echo "compiler=$MATRIX_COMPILER" >> "$GITHUB_OUTPUT"
+              echo "flags=$MATRIX_COMPILER_FLAGS" >> "$GITHUB_OUTPUT"
+              ;;
+            macOS)
+              echo "generator=Ninja" >> "$GITHUB_OUTPUT"
+              echo "compiler=$(xcrun --find clang++)" >> "$GITHUB_OUTPUT"
+              ;;
+            Windows)
+              echo "generator=Visual Studio 17 2022" >> "$GITHUB_OUTPUT"
+              echo "toolset=ClangCL" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+      - name: Configure and run CTest
+        shell: bash
+        env:
+          GENERATOR: ${{ steps.cmake.outputs.generator }}
+          COMPILER: ${{ steps.cmake.outputs.compiler }}
+          FLAGS: ${{ steps.cmake.outputs.flags }}
+          TOOLSET: ${{ steps.cmake.outputs.toolset }}
+        run: |
+          args=(-G "$GENERATOR" -DCMAKE_BUILD_TYPE=Release -DCPP_LIBS_TUNE_HOST=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF)
+          if [[ -n "$TOOLSET" ]]; then
+            args+=(-T "$TOOLSET" -A x64)
+          else
+            args+=(-DCMAKE_CXX_COMPILER="$COMPILER" -DCMAKE_CXX_FLAGS="$FLAGS")
+          fi
+          for backend in detected portable; do
+            portable=OFF
+            if [[ "$backend" == portable ]]; then portable=ON; fi
+            cmake -S . -B "build/$backend" "${args[@]}" -DCPP_LIBS_FORCE_PORTABLE_CONTAINERS="$portable"
+            cmake --build "build/$backend" --config Release --parallel 2
+            ctest --test-dir "build/$backend" -C Release --output-on-failure --no-tests=error
+          done
+          cmake -S tests/consumer -B build/consumer "${args[@]}"
+          cmake --build build/consumer --config Release --parallel 2
+          ctest --test-dir build/consumer -C Release --output-on-failure --no-tests=error
+
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run CTest with ThreadSanitizer
+        run: |
+          cmake -S . -B build/tsan -G Ninja -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_CXX_FLAGS=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14 \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPP_LIBS_ENABLE_TSAN=ON -DCPP_LIBS_TUNE_HOST=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+          cmake --build build/tsan --parallel 2
+          ctest --test-dir build/tsan --output-on-failure --no-tests=error
