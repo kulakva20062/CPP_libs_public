@@ -17,11 +17,24 @@ jobs:
           - os: ubuntu-24.04
             compiler: clang++-18
             compiler_flags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14
-          - os: macos-26
+          - os: macos-26-intel
           - os: windows-2022
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install CMake with C++26 support for clang-cl
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $release = 'cmake-4.4.3-windows-x86_64'
+          $archive = Join-Path $env:RUNNER_TEMP "$release.zip"
+          Invoke-WebRequest "https://github.com/Kitware/CMake/releases/download/v4.4.3/$release.zip" -OutFile $archive
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+          if ($hash -ine '4d52ebab7193a698651639ed80d8d04fd903358843572cf44c7fd234cb7c26ab') {
+            throw 'CMake archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          (Join-Path $env:RUNNER_TEMP "$release/bin") >> $env:GITHUB_PATH
       - name: Configure CMake arguments
         id: cmake
         shell: bash
