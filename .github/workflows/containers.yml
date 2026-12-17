@@ -110,3 +110,31 @@ jobs:
             build/tsan/coverage/*/summary.txt
             build/tsan/coverage/*/templates.txt
             build/tsan/coverage/*/coverage.json
+
+  leak-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run CTest with LeakSanitizer
+        shell: bash
+        env:
+          LSAN_OPTIONS: exitcode=23
+        run: |
+          for backend in detected portable; do
+            portable=OFF
+            if [[ "$backend" == portable ]]; then portable=ON; fi
+            cmake -S . -B "build/lsan-$backend" -G Ninja -DCMAKE_CXX_COMPILER=clang++-18 \
+              -DCMAKE_CXX_FLAGS=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14 \
+              -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCPP_LIBS_ENABLE_LSAN=ON -DCPP_LIBS_TUNE_HOST=OFF \
+              -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCPP_LIBS_FORCE_PORTABLE_CONTAINERS="$portable"
+            cmake --build "build/lsan-$backend" --target coverage --parallel 2
+          done
+      - name: Upload LeakSanitizer coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage-leak-sanitizer
+          if-no-files-found: error
+          path: |
+            build/lsan-*/coverage/*/summary.txt
+            build/lsan-*/coverage/*/templates.txt
+            build/lsan-*/coverage/*/coverage.json
