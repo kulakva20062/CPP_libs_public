@@ -1,0 +1,6 @@
+#pragma once
+
+#cmakedefine01 CPP_LIBS_HAS_STD_INPLACE_VECTOR
+#cmakedefine01 CPP_LIBS_HAS_STD_HIVE
+#cmakedefine01 CPP_LIBS_HAS_STD_FLAT_MAP
+#cmakedefine01 CPP_LIBS_HAS_STD_FLAT_SET
