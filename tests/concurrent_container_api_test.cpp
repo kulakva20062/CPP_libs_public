@@ -228,6 +228,13 @@ TYPED_TEST(SequenceApi, PushEmplaceAndPopPreserveTheOrderAtEachSupportedEnd) {
     const auto one = sample<C>(1);
     const auto two = sample<C>(2);
     seed(container, 1);
+    if constexpr (requires { container.contains(one); }) {
+        const Storage<C> needle{one};
+        EXPECT_TRUE(container.contains(one));
+        EXPECT_TRUE(container.contains(needle));
+        EXPECT_TRUE(container.contains(needle.c_str()));
+        EXPECT_FALSE(container.contains(two));
+    }
 
     if constexpr (requires { container.push_back(two); container.pop_back(); }) {
         container.push_back(two);
@@ -375,10 +382,14 @@ TEST(CompoundApi, SpliceHandlesPositionsSelfAndOutOfRange) {
     EXPECT_TRUE(middle.empty());
 
     cc::hive<int> hive{1};
-    cc::hive<int> hive_donor{2, 3};
+    cc::hive<int> hive_donor;
+    const int two = 2;
+    hive_donor.insert(two);
+    hive_donor.insert(3);
+    hive.emplace(4);
     hive.splice(hive);
     hive.splice(hive_donor);
-    EXPECT_EQ(hive.size(), 3u);
+    EXPECT_EQ(hive.size(), 4u);
     EXPECT_TRUE(hive_donor.empty());
 }
 
